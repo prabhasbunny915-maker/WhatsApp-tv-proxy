@@ -10,4 +10,26 @@
             background: #000;
             color: #fff;
             display:—
-          
+          <div id="status-container"></div>
+
+<script>
+async function loadStatus() {
+    try {
+        const response = await fetch('https://whatsapp-tv-proxy.onrender.com/latest');
+        const data = await response.json();
+
+        const container = document.getElementById('status-container');
+        container.innerHTML = `
+            <h3>${data.sender || 'Status'}</h3>
+            <p>${data.message || ''}</p>
+        `;
+    } catch (error) {
+        console.log('Error loading status:', error);
+    }
+}
+
+loadStatus();
+// Refresh every 30 seconds
+setInterval(loadStatus, 30000);
+</script>
+
