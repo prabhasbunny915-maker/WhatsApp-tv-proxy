@@ -1,7 +1,15 @@
 const express = require('express');
 const app = express();
 
-app.use(express.json());
+app.use(express.json()); const path = require('path');
+
+// Serve the frontend
+app.use(express.static(path.join(__dirname)));
+
+app.get('/', (req, res) => {
+    res.sendFile(path.join(__dirname, 'index.html'));
+});
+
 
 // Health Check
 app.get('/healthz', (req, res) => {
