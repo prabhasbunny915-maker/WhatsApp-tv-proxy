@@ -5,31 +5,92 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>TV Status Player</title>
     <style>
-        body {
-            margin: 0;
-            background: #000;
-            color: #fff;
-            display:—
-          <div id="status-container"></div>
+        body { margin: 0; background: #000; color: #fff; font-family: sans-serif; text-align: center; }
+        #container { padding: 40px; }
+        img { max-width: 300px; height: auto; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; padding: 20px; }
+        .card { background: #1a1a1a; padding: 15px; border-radius: 8px; text-align: left; }
+        .card h3 { margin-top: 0; font-size: 1.1rem; }
+        .card p { font-size: 0.9rem; color: #ccc; }
+    </style>
+</head>
+<body>
+    <div id="container"></div>
 
-<script>
-async function loadStatus() {
-    try {
-        const response = await fetch('https://whatsapp-tv-proxy.onrender.com/latest');
-        const data = await response.json();
+    <script>
+        let currentMode = null; // 'qr' | 'status'
 
-        const container = document.getElementById('status-container');
-        container.innerHTML = `
-            <h3>${data.sender || 'Status'}</h3>
-            <p>${data.message || ''}</p>
-        `;
-    } catch (error) {
-        console.log('Error loading status:', error);
-    }
-}
+        async function updateView() {
+            try {
+                const statusRes = await fetch('/status');
+                const statusData = await statusRes.json();
+                const container = document.getElementById('container');
 
-loadStatus();
-// Refresh every 30 seconds
-setInterval(loadStatus, 30000);
-</script>
+                if (statusData.status === 'qr') {
+                    if (currentMode !== 'qr') {
+                        currentMode = 'qr';
+                        container.innerHTML = `
+                            <h2>Scan with WhatsApp (Linked Devices)</h2>
+                            <img src="/qr.json" alt="QR Code" />
+                            <p>Keep your phone connected.</p>
+                        `;
+                    }
+                } else if (statusData.status === 'connected') {
+                    if (currentMode !== 'status') {
+                        currentMode = 'status';
+                        loadMessages();
+                    }
+                } else {
+                    container.innerHTML = '<h2>Starting up...</h2>';
+                }
+            } catch (err) {
+                console.error('Status check failed:', err);
+            }
+        }
 
+        async function loadMessages() {
+            try {
+                const res = await fetch('/messages');
+                const data = await res.json();
+                const container = document.getElementById('container');
+
+                let html = '<h2>WhatsApp Statuses</h2><div class="grid">';
+                if (data.messages && data.messages.length > 0) {
+                    data.messages.forEach(msg => {
+                        html += `
+                            <div class="card">
+                                <h3>${escapeHtml(msg.pushName)}</h3>
+                                <p>${escapeHtml(msg.text)}</p>
+                            </div>
+                        `;
+                    });
+                } else {
+                    html += '<p>No recent statuses.</p>';
+                }
+                html += '</div>';
+                container.innerHTML = html;
+            } catch (err) {
+                console.error('Message load failed:', err);
+            }
+        }
+
+        function escapeHtml(text) {
+            return text.replace(/&/g, '&')
+                       .replace(/</g, '&lt;')
+                       .replace(/>/g, '&gt;')
+                       .replace(/"/g, '"')
+                       .replace(/'/g, ''');
+        }
+
+        // Poll status every 3 seconds, messages every 5 seconds
+        setInterval(updateView, 3000);
+        setInterval(() => {
+            if (currentMode === 'status') {
+                loadMessages();
+            }
+        }, 5000);
+
+        updateView();
+    </script>
+</body>
+</html>
