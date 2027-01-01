@@ -1,96 +1,90 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TV Status Player</title>
-    <style>
-        body { margin: 0; background: #000; color: #fff; font-family: sans-serif; text-align: center; }
-        #container { padding: 40px; }
-        img { max-width: 300px; height: auto; }
-        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; padding: 20px; }
-        .card { background: #1a1a1a; padding: 15px; border-radius: 8px; text-align: left; }
-        .card h3 { margin-top: 0; font-size: 1.1rem; }
-        .card p { font-size: 0.9rem; color: #ccc; }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WhatsApp TV Status</title>
+  <style>
+    body { margin: 0; background: #000; color: #fff; font-family: sans-serif; text-align: center; }
+    #container { padding: 40px; }
+    img { max-width: 300px; height: auto; margin-top: 20px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; padding: 20px; }
+    .card { background: #1a1a1a; padding: 15px; border-radius: 8px; text-align: left; }
+    .card h3 { font-size: 1.1rem; margin-top: 0; }
+  </style>
 </head>
 <body>
-    <div id="container"></div>
+  <div id="container">Loading...</div>
 
-    <script>
-        let currentMode = null; // 'qr' | 'status'
+  <script>
+    let currentMode = '';
+    const container = document.getElementById('container');
 
-        async function updateView() {
-            try {
-                const statusRes = await fetch('/status');
-                const statusData = await statusRes.json();
-                const container = document.getElementById('container');
+    async function updateView() {
+      try {
+        const res = await fetch('/status');
+        const statusData = await res.json();
 
-                if (statusData.status === 'qr') {
-                    if (currentMode !== 'qr') {
-                        currentMode = 'qr';
-                        container.innerHTML = `
-                            <h2>Scan with WhatsApp (Linked Devices)</h2>
-                            <img src="/qr.json" alt="QR Code" />
-                            <p>Keep your phone connected.</p>
-                        `;
-                    }
-                } else if (statusData.status === 'connected') {
-                    if (currentMode !== 'status') {
-                        currentMode = 'status';
-                        loadMessages();
-                    }
-                } else {
-                    container.innerHTML = '<h2>Starting up...</h2>';
-                }
-            } catch (err) {
-                console.error('Status check failed:', err);
-            }
+        if (statusData.status === 'authenticated') {
+          if (currentMode !== 'status') {
+            currentMode = 'status';
+            loadMessages();
+          }
+        } else {
+          if (currentMode !== 'qr') {
+            currentMode = 'qr';
+            container.innerHTML = `
+              <h2>Scan QR Code with WhatsApp</h2>
+              <img src="/qr" alt="QR Code">
+              <p>Keep your phone connected.</p>
+            `;
+          }
         }
+      } catch (err) {
+        console.error('Status check failed:', err);
+      }
+    }
 
-        async function loadMessages() {
-            try {
-                const res = await fetch('/messages');
-                const data = await res.json();
-                const container = document.getElementById('container');
+    async function loadMessages() {
+      try {
+        const res = await fetch('/messages');
+        const data = await res.json();
 
-                let html = '<h2>WhatsApp Statuses</h2><div class="grid">';
-                if (data.messages && data.messages.length > 0) {
-                    data.messages.forEach(msg => {
-                        html += `
-                            <div class="card">
-                                <h3>${escapeHtml(msg.pushName)}</h3>
-                                <p>${escapeHtml(msg.text)}</p>
-                            </div>
-                        `;
-                    });
-                } else {
-                    html += '<p>No recent statuses.</p>';
-                }
-                html += '</div>';
-                container.innerHTML = html;
-            } catch (err) {
-                console.error('Message load failed:', err);
-            }
+        if (data.messages && data.messages.length > 0) {
+          let html = '<div class="grid">';
+          data.messages.forEach(msg => {
+            html += `
+              <div class="card">
+                <h3>${escapeHtml(msg.pushName || 'User')}</h3>
+                <p>${escapeHtml(msg.text || '')}</p>
+              </div>
+            `;
+          });
+          html += '</div>';
+          container.innerHTML = html;
+        } else {
+          container.innerHTML = '<h2>WhatsApp Statuses</h2><p>No recent statuses.</p>';
         }
+      } catch (err) {
+        console.error('Message load failed:', err);
+      }
+    }
 
-        function escapeHtml(text) {
-            return text.replace(/&/g, '&')
-                       .replace(/</g, '&lt;')
-                       .replace(/>/g, '&gt;')
-                       .replace(/"/g, '"')
-                       .replace(/'/g, ''');
-        }
+    function escapeHtml(text) {
+      if (!text) return '';
+      return text.replace(/&/g, '&')
+                 .replace(/</g, '&lt;')
+                 .replace(/>/g, '&gt;')
+                 .replace(/"/g, '"')
+                 .replace(/'/g, ''');
+    }
 
-        // Poll status every 3 seconds, messages every 5 seconds
-        setInterval(updateView, 3000);
-        setInterval(() => {
-            if (currentMode === 'status') {
-                loadMessages();
-            }
-        }, 5000);
-
-        updateView();
-    </script>
+    setInterval(updateView, 3000);
+    setInterval(() => {
+      if (currentMode === 'status') {
+        loadMessages();
+      }
+    }, 5000);
+  </script>
 </body>
 </html>
